@@ -83,6 +83,48 @@ the `plugin_sql_migrate` extra and inspect its commands with:
 nldcsc db --help
 ```
 
+The Nexpose client can run reports and stream their output, for example a
+`sql-query` export against the Nexpose reporting data model:
+
+```python
+import time
+
+from nldcsc.http_apis.nexpose.client import NexposeClient
+from nldcsc.http_apis.nexpose.objects import NexposeReportStatus
+
+client = NexposeClient("https://nexpose:3780/api/3", auth=("user", "password"))
+
+report_id = client.create_report(
+    {
+        "name": "asset-vulnerabilities",
+        "format": "sql-query",
+        "query": "SELECT asset_id, vulnerability_id FROM fact_asset_vulnerability_finding",
+        "version": "2.3.0",
+        "scope": {"sites": [1, 2]},
+    }
+)
+run_id = client.generate_report(report_id)
+
+# a run is asynchronous: wait until it finishes before downloading
+deadline = time.monotonic() + 3600
+while True:
+    status = client.get_report_instance(report_id, run_id).status
+    if status == NexposeReportStatus.COMPLETE:
+        break
+    if status in (NexposeReportStatus.FAILED, NexposeReportStatus.ABORTED):
+        raise RuntimeError(f"report run {run_id} ended with status {status}")
+    if time.monotonic() > deadline:
+        raise TimeoutError(f"report run {run_id} still {status} after an hour")
+    time.sleep(30)
+
+with client.download_report(report_id, run_id) as chunks, open("out.csv", "wb") as f:
+    for chunk in chunks:
+        f.write(chunk)
+```
+
+Report configurations, runs and output are never cached, so status checks
+always return the current state and large outputs are not held in memory.
+
 ## Available components
 
 The [module reference](../reference/index.md) maps all source packages and

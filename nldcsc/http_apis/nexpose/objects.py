@@ -607,3 +607,84 @@ class NexposeAssetVulnerabilities(NexposeDataClassConfig):
 class NexposeVulnerabilitySolutions(NexposeDataClassConfig):
     links: list[NexposeLink]
     resources: list[str]
+
+
+@encode_as_string
+class NexposeReportStatus(StrEnumDashed):
+    ABORTED = auto()
+    FAILED = auto()
+    COMPLETE = auto()
+    RUNNING = auto()
+    UNKNOWN = auto()
+
+
+@dataclass
+class NexposeSite(NexposeDataClassConfig):
+    id: Optional[int] = None
+    name: Optional[str] = None
+    assets: Optional[int] = None
+    description: Optional[str] = None
+    importance: Optional[str] = None
+    last_scan_time: Optional[str] = None
+    risk_score: Optional[float] = None
+    type: Optional[str] = None
+    links: Optional[list[NexposeLink]] = field(default_factory=list)
+
+
+@dataclass
+class NexposeSites(NexposeDataClassConfig):
+    links: list[NexposeLink]
+    page: NexposePage
+    resources: list[NexposeSite]
+
+
+@dataclass
+class NexposeReportScope(NexposeDataClassConfig):
+    assets: Optional[list[int]] = None
+    asset_groups: Optional[list[int]] = None
+    sites: Optional[list[int]] = None
+    tags: Optional[list[int]] = None
+    scan: Optional[int] = None
+
+
+@dataclass
+class NexposeReport(NexposeDataClassConfig):
+    id: Optional[int] = None
+    name: Optional[str] = None
+    format: Optional[str] = None
+    template: Optional[str] = None
+    query: Optional[str] = None
+    version: Optional[str] = None
+    owner: Optional[int] = None
+    users: Optional[list[int]] = None
+    scope: Optional[NexposeReportScope] = None
+    links: Optional[list[NexposeLink]] = field(default_factory=list)
+
+
+@dataclass
+class NexposeReports(NexposeDataClassConfig):
+    links: list[NexposeLink]
+    page: NexposePage
+    resources: list[NexposeReport]
+
+
+@dataclass
+class NexposeReportSize(NexposeDataClassConfig):
+    bytes: Optional[int] = None
+    formatted: Optional[str] = None
+
+
+@dataclass
+class NexposeReportInstance(NexposeDataClassConfig):
+    id: Optional[int] = None
+    status: Optional[str] = None
+    generated: Optional[str] = None
+    size: Optional[NexposeReportSize] = None
+    uri: Optional[str] = None
+    links: Optional[list[NexposeLink]] = field(default_factory=list)
+
+
+@dataclass
+class NexposeReportInstances(NexposeDataClassConfig):
+    links: list[NexposeLink]
+    resources: list[NexposeReportInstance]
