@@ -87,7 +87,10 @@ The Nexpose client can run reports and stream their output, for example a
 `sql-query` export against the Nexpose reporting data model:
 
 ```python
+import time
+
 from nldcsc.http_apis.nexpose.client import NexposeClient
+from nldcsc.http_apis.nexpose.objects import NexposeReportStatus
 
 client = NexposeClient("https://nexpose:3780/api/3", auth=("user", "password"))
 
@@ -102,8 +105,17 @@ report_id = client.create_report(
 )
 run_id = client.generate_report(report_id)
 
-# poll until the run is complete, failed or aborted
-status = client.get_report_instance(report_id, run_id).status
+# a run is asynchronous: wait until it finishes before downloading
+deadline = time.monotonic() + 3600
+while True:
+    status = client.get_report_instance(report_id, run_id).status
+    if status == NexposeReportStatus.COMPLETE:
+        break
+    if status in (NexposeReportStatus.FAILED, NexposeReportStatus.ABORTED):
+        raise RuntimeError(f"report run {run_id} ended with status {status}")
+    if time.monotonic() > deadline:
+        raise TimeoutError(f"report run {run_id} still {status} after an hour")
+    time.sleep(30)
 
 with client.download_report(report_id, run_id) as chunks, open("out.csv", "wb") as f:
     for chunk in chunks:

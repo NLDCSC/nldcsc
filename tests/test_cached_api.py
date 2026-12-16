@@ -72,7 +72,11 @@ def test_call_merges_request_options_and_unpacks_response(monkeypatch):
     session.get.assert_called_once_with(
         "https://example.test/v1/items",
         timeout=17,
-        headers={"User-Agent": "CachedApi", "X-Request": "request"},
+        headers={
+            "User-Agent": "CachedApi",
+            "X-Default": "default",
+            "X-Request": "request",
+        },
         params={"page": 2},
     )
 
@@ -95,7 +99,7 @@ def test_call_context_options_override_defaults_and_unpacked_response(monkeypatc
     session.post.assert_called_once_with(
         "https://example.test/items",
         timeout=9,
-        headers={"User-Agent": "CachedApi", "X-Call": "yes"},
+        headers={"User-Agent": "CachedApi", "X-Context": "yes", "X-Call": "yes"},
     )
     session.close.assert_called_once()
 
@@ -108,6 +112,32 @@ def test_bypass_cache_sets_no_cache_header():
 
     with pytest.raises(LookupError):
         api._request_kwargs.get()
+
+
+def test_bypass_cache_keeps_constructor_headers(monkeypatch):
+    api = CachedAPI("https://example.test", headers={"Authorization": "Bearer abc"})
+    session = FakeSession()
+    monkeypatch.setattr(api, "get_session", Mock(return_value=session))
+
+    with api.bypass_cache():
+        api.call(api.methods.GET, "items")
+
+    assert session.get.call_args.kwargs["headers"] == {
+        "User-Agent": "CachedApi",
+        "Authorization": "Bearer abc",
+        "Cache-Control": "no-cache",
+    }
+
+
+def test_call_headers_override_same_header_from_lower_layers(monkeypatch):
+    api = CachedAPI("https://example.test", headers={"X-Mode": "constructor"})
+    session = FakeSession()
+    monkeypatch.setattr(api, "get_session", Mock(return_value=session))
+
+    with api.override_request_options(headers={"X-Mode": "context"}):
+        api.call(api.methods.GET, "items", headers={"X-Mode": "call"})
+
+    assert session.get.call_args.kwargs["headers"]["X-Mode"] == "call"
 
 
 def test_session_options_and_lru_persistence():

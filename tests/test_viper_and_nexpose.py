@@ -272,6 +272,23 @@ def test_nexpose_report_status_is_never_served_from_cache(
     assert requests_mock.request_history[0].headers["Cache-Control"] == "no-store"
 
 
+def test_nexpose_report_calls_keep_auth_header_given_to_the_client(
+    tmp_path, monkeypatch, requests_mock
+):
+    monkeypatch.chdir(tmp_path)
+    client = NexposeClient(
+        "https://nexpose.test",
+        api_path="api/3",
+        headers={"Authorization": "Bearer abc"},
+    )
+    requests_mock.get(f"{REPORT_URL}/9/history/3", json={"id": 3, "status": "complete"})
+
+    client.get_report_instance(9, 3)
+
+    sent = requests_mock.request_history[0].headers
+    assert (sent["Authorization"], sent["Cache-Control"]) == ("Bearer abc", "no-store")
+
+
 def test_nexpose_report_list_is_never_served_from_cache(nexpose_client, requests_mock):
     page = {
         "links": [],

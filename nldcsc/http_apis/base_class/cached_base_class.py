@@ -191,6 +191,8 @@ class CachedAPI:
             1. self.request_kwargs
             2. this override
             3. kwargs handed to self.call
+
+        Headers are merged per header in the same order, not replaced as a whole.
         """
         try:
             t = self._request_kwargs.set(kwargs)
@@ -408,14 +410,17 @@ class CachedAPI:
 
         method = getattr(s, method)
 
+        context_kwargs = self._request_kwargs.get({})
         requests_kwargs = {
             **self.requests_kwargs,
-            **self._request_kwargs.get({}),
+            **context_kwargs,
             **kwargs,
         }
         requests_kwargs["headers"] = {
             **self.headers,
-            **requests_kwargs.get("headers", {}),
+            **(self.requests_kwargs.get("headers") or {}),
+            **(context_kwargs.get("headers") or {}),
+            **(kwargs.get("headers") or {}),
         }
 
         try:
