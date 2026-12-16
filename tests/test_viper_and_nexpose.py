@@ -9,12 +9,16 @@ from nldcsc.http_apis.nexpose.client import NexposeClient
 from nldcsc.http_apis.nexpose.objects import (
     NexposeAssets,
     NexposePage,
+    NexposeReportStatus,
     NexposeResource,
 )
 from nldcsc.http_apis.viper.auth import AuthInfo, ViperAuth
 from nldcsc.http_apis.viper.client import ViperClient
 from nldcsc.http_apis.viper.collections.auth.objects import AuthResponse
-from nldcsc.http_apis.viper.collections.bases import EndpointCollection, PaginatedResponse
+from nldcsc.http_apis.viper.collections.bases import (
+    EndpointCollection,
+    PaginatedResponse,
+)
 from nldcsc.http_apis.viper.collections.utils import as_object
 
 
@@ -231,3 +235,157 @@ def test_nexpose_search_uses_post_for_filters_and_surfaces_invalid_models():
     client.call.return_value = {"resources": "invalid"}
     with pytest.raises(ValueError, match="Failed transforming response"):
         client.get_assets()
+
+
+# reports
+
+
+REPORT_URL = "https://nexpose.test/api/3/reports"
+
+
+@pytest.fixture
+def nexpose_client(tmp_path, monkeypatch):
+    """Client with the real cached session stack; HTTP is faked with requests-mock.
+
+    Runs in tmp_path: the default cache backend writes a SQLite file into the working directory.
+    """
+    monkeypatch.chdir(tmp_path)
+    return NexposeClient("https://nexpose.test", api_path="api/3")
+
+
+def test_nexpose_report_status_is_never_served_from_cache(
+    nexpose_client, requests_mock
+):
+    requests_mock.get(
+        f"{REPORT_URL}/9/history/3",
+        [
+            {"json": {"id": 3, "status": "running"}},
+            {"json": {"id": 3, "status": "complete"}},
+        ],
+    )
+
+    first = nexpose_client.get_report_instance(9, 3)
+    second = nexpose_client.get_report_instance(9, 3)
+
+    assert (first.status, second.status) == ("running", NexposeReportStatus.COMPLETE)
+    assert requests_mock.call_count == 2
+    assert requests_mock.request_history[0].headers["Cache-Control"] == "no-store"
+
+
+def test_nexpose_report_list_is_never_served_from_cache(nexpose_client, requests_mock):
+    page = {
+        "links": [],
+        "page": {"number": 0, "size": 10, "totalPages": 1, "totalResources": 1},
+    }
+    requests_mock.get(
+        REPORT_URL,
+        [
+            {"json": {**page, "resources": [{"id": 1, "name": "old"}]}},
+            {"json": {**page, "resources": [{"id": 1, "name": "new"}]}},
+        ],
+    )
+
+    nexpose_client.get_reports()
+    reports = nexpose_client.get_reports()
+
+    assert reports.resources[0].name == "new"
+
+
+def test_nexpose_create_update_and_generate_report_use_report_endpoints(
+    nexpose_client, requests_mock
+):
+    body = {
+        "name": "r",
+        "format": "sql-query",
+        "query": "SELECT 1",
+        "scope": {"sites": [1]},
+    }
+    requests_mock.post(REPORT_URL, json={"id": 9})
+    requests_mock.put(f"{REPORT_URL}/9", json={})
+    requests_mock.post(f"{REPORT_URL}/9/generate", json={"id": 3})
+
+    report_id = nexpose_client.create_report(body)
+    nexpose_client.update_report(9, body)
+    instance_id = nexpose_client.generate_report(9)
+
+    assert (report_id, instance_id) == (9, 3)
+    assert [(r.method, r.path) for r in requests_mock.request_history] == [
+        ("POST", "/api/3/reports"),
+        ("PUT", "/api/3/reports/9"),
+        ("POST", "/api/3/reports/9/generate"),
+    ]
+    assert requests_mock.request_history[1].json() == body
+
+
+def test_nexpose_report_instances_are_listed_and_deleted(nexpose_client, requests_mock):
+    requests_mock.get(
+        f"{REPORT_URL}/9/history",
+        json={
+            "links": [],
+            "resources": [
+                {
+                    "id": 2,
+                    "status": "complete",
+                    "size": {"bytes": 10, "formatted": "10 B"},
+                },
+                {"id": 3, "status": "failed"},
+            ],
+        },
+    )
+    requests_mock.delete(f"{REPORT_URL}/9/history/2", json={})
+
+    instances = nexpose_client.get_report_instances(9)
+    nexpose_client.delete_report_instance(9, 2)
+
+    assert [(i.id, i.status) for i in instances.resources] == [
+        (2, "complete"),
+        (3, "failed"),
+    ]
+    assert instances.resources[0].size.bytes == 10
+    assert requests_mock.request_history[-1].method == "DELETE"
+
+
+def test_nexpose_download_report_streams_output_without_caching(
+    nexpose_client, requests_mock
+):
+    output = b"asset_id,vulnerability_id\n1,v-1\n" * 1000
+    requests_mock.get(f"{REPORT_URL}/9/history/latest/output", content=output)
+
+    with nexpose_client.download_report(9, chunk_size=1024) as chunks:
+        received = list(chunks)
+
+    assert b"".join(received) == output
+    assert len(received) > 1
+    assert requests_mock.request_history[0].headers["Cache-Control"] == "no-store"
+
+
+def test_nexpose_download_report_raises_on_http_error(nexpose_client, requests_mock):
+    requests_mock.get(f"{REPORT_URL}/9/history/3/output", status_code=404)
+
+    with pytest.raises(requests.HTTPError):
+        with nexpose_client.download_report(9, 3):
+            pass
+
+
+def test_nexpose_sites_are_paginated(nexpose_client, requests_mock):
+    def page(number, ids):
+        return {
+            "json": {
+                "links": [],
+                "page": {
+                    "number": number,
+                    "size": 2,
+                    "totalPages": 2,
+                    "totalResources": 3,
+                },
+                "resources": [{"id": i, "name": f"site-{i}", "assets": 5} for i in ids],
+            }
+        }
+
+    requests_mock.get(
+        "https://nexpose.test/api/3/sites", [page(0, [1, 2]), page(1, [3])]
+    )
+
+    sites = list(nexpose_client.iter_sites(batch_size=2))
+
+    assert [(s.id, s.assets) for s in sites] == [(1, 5), (2, 5), (3, 5)]

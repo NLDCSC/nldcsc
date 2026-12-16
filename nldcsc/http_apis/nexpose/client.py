@@ -1,6 +1,8 @@
+from contextlib import contextmanager
 from functools import partial, wraps
 from typing import (
     Callable,
+    Iterator,
     Literal,
     ParamSpec,
     Protocol,
@@ -25,6 +27,11 @@ from .objects import (
     NexposeVulnerabilities,
     NexposeSolutions,
     NexposeVulnerabilitySolutions,
+    NexposeReport,
+    NexposeReports,
+    NexposeReportInstance,
+    NexposeReportInstances,
+    NexposeSites,
 )
 
 T = TypeVar("T")
@@ -61,6 +68,10 @@ def as_object(obj: Type[T], transform: Callable[..., T] = None):
 
     return wrapper
 
+
+NO_STORE = {"Cache-Control": "no-store"}
+
+ReportInstanceId: TypeAlias = Union[int, Literal["latest"]]
 
 Sorting: TypeAlias = list[
     tuple[str, Union[Literal["ASC"], Literal["DESC"], NexposeSortingDirection]]
@@ -365,6 +376,216 @@ class NexposeClient(CachedAPI):
         resource = f"solutions/{solution_id}"
 
         return self.call(self.methods.GET, resource)
+
+    @as_object(NexposeSites, NexposeSites.from_dict)
+    def get_sites(self, page: int = 0, size: int = 10, sorting: Sorting = None):
+        """
+        Get a page of sites.
+
+        Args:
+            page (int, optional): page to retrieve. Defaults to 0.
+            size (int, optional): page size. Defaults to 10.
+            sorting (Sorting, optional): how to sort the sites. Defaults to None.
+
+        Returns:
+            NexposeSites: paginated response
+        """
+        return self.call(
+            self.methods.GET,
+            "sites",
+            params=self._pss_to_params(page, size, sorting),
+        )
+
+    def iter_sites(
+        self, offset: int = 0, batch_size: int = 100, sorting: Sorting = None
+    ):
+        """
+        Iterate over sites starting at an offset.
+
+        Yields:
+            NexposeSite: singular site
+        """
+        yield from self._iter_pages(
+            partial(self.get_sites, size=batch_size, sorting=sorting),
+            offset,
+            batch_size,
+        )
+
+    @as_object(NexposeReports, NexposeReports.from_dict)
+    def get_reports(self, page: int = 0, size: int = 10, sorting: Sorting = None):
+        """
+        Get a page of report configurations. Not cached.
+
+        Args:
+            page (int, optional): page to retrieve. Defaults to 0.
+            size (int, optional): page size. Defaults to 10.
+            sorting (Sorting, optional): how to sort the reports. Defaults to None.
+
+        Returns:
+            NexposeReports: paginated response
+        """
+        return self.call(
+            self.methods.GET,
+            "reports",
+            params=self._pss_to_params(page, size, sorting),
+            headers=NO_STORE,
+        )
+
+    def iter_reports(
+        self, offset: int = 0, batch_size: int = 100, sorting: Sorting = None
+    ):
+        """
+        Iterate over report configurations starting at an offset. Not cached.
+
+        Yields:
+            NexposeReport: singular report configuration
+        """
+        yield from self._iter_pages(
+            partial(self.get_reports, size=batch_size, sorting=sorting),
+            offset,
+            batch_size,
+        )
+
+    @as_object(NexposeReport, NexposeReport.from_dict)
+    def get_report(self, report_id: int):
+        """
+        Get a report configuration by id. Not cached.
+
+        Args:
+            report_id (int): id of the report
+
+        Returns:
+            NexposeReport: report configuration
+        """
+        return self.call(self.methods.GET, f"reports/{report_id}", headers=NO_STORE)
+
+    def create_report(self, report: dict) -> int:
+        """
+        Create a report configuration.
+
+        Args:
+            report (dict): report body as accepted by the Nexpose API, e.g.
+                {"name": ..., "format": "sql-query", "query": ..., "version": "2.3.0", "scope": {"sites": [1]}}
+
+        Returns:
+            int: id of the created report
+        """
+        return self.call(self.methods.POST, "reports", json=report)["id"]
+
+    def update_report(self, report_id: int, report: dict) -> None:
+        """
+        Replace a report configuration.
+
+        Args:
+            report_id (int): id of the report
+            report (dict): full report body, see create_report
+        """
+        self.call(self.methods.PUT, f"reports/{report_id}", json=report)
+
+    def delete_report(self, report_id: int) -> None:
+        """
+        Delete a report configuration and its stored runs.
+
+        Args:
+            report_id (int): id of the report
+        """
+        self.call(self.methods.DELETE, f"reports/{report_id}")
+
+    def generate_report(self, report_id: int) -> int:
+        """
+        Start a run of a report.
+
+        Args:
+            report_id (int): id of the report
+
+        Returns:
+            int: id of the started report instance (run)
+        """
+        return self.call(self.methods.POST, f"reports/{report_id}/generate")["id"]
+
+    @as_object(NexposeReportInstance, NexposeReportInstance.from_dict)
+    def get_report_instance(
+        self, report_id: int, instance_id: ReportInstanceId = "latest"
+    ):
+        """
+        Get the status of one run of a report. Not cached, so it can be polled.
+
+        Args:
+            report_id (int): id of the report
+            instance_id (int | "latest", optional): id of the run. Defaults to "latest".
+
+        Returns:
+            NexposeReportInstance: the run, see NexposeReportStatus for its status values
+        """
+        return self.call(
+            self.methods.GET,
+            f"reports/{report_id}/history/{instance_id}",
+            headers=NO_STORE,
+        )
+
+    @as_object(NexposeReportInstances, NexposeReportInstances.from_dict)
+    def get_report_instances(self, report_id: int):
+        """
+        Get all stored runs of a report (not paginated by Nexpose). Not cached.
+
+        Args:
+            report_id (int): id of the report
+
+        Returns:
+            NexposeReportInstances: collection of runs
+        """
+        return self.call(
+            self.methods.GET, f"reports/{report_id}/history", headers=NO_STORE
+        )
+
+    def delete_report_instance(self, report_id: int, instance_id: int) -> None:
+        """
+        Delete one stored run of a report, including its output.
+
+        Args:
+            report_id (int): id of the report
+            instance_id (int): id of the run
+        """
+        self.call(self.methods.DELETE, f"reports/{report_id}/history/{instance_id}")
+
+    @contextmanager
+    def download_report(
+        self,
+        report_id: int,
+        instance_id: ReportInstanceId = "latest",
+        chunk_size: int = 1024 * 1024,
+    ) -> Iterator[Iterator[bytes]]:
+        """
+        Stream the output of a report run. Not cached and never loaded into memory as a whole.
+
+        Nexpose may send the output gzipped; the bytes are passed on as received. Requires the
+        session to be persisted (the default), because a closed session ends the stream.
+
+        Args:
+            report_id (int): id of the report
+            instance_id (int | "latest", optional): id of the run. Defaults to "latest".
+            chunk_size (int, optional): bytes per chunk. Defaults to 1 MiB.
+
+        Yields:
+            Iterator[bytes]: chunks of the output
+
+        Example:
+            with client.download_report(12, 34) as chunks:
+                for chunk in chunks:
+                    f.write(chunk)
+        """
+        response = self.call(
+            self.methods.GET,
+            f"reports/{report_id}/history/{instance_id}/output",
+            unpack_response=False,
+            stream=True,
+            headers=NO_STORE,
+        )
+        try:
+            response.raise_for_status()
+            yield response.iter_content(chunk_size=chunk_size)
+        finally:
+            response.close()
 
     def __repr__(self):
         return f"<{self.__class__.__name__}({self.build_url(None)})>"
