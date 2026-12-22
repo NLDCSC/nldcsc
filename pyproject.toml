@@ -21,6 +21,7 @@ classifiers=[
 
 
 [tool.nldcsc.group.dependencies]
+release_notes = []
 auth = ["loggers"]
 datatables = ["flask_plugins"]
 flask_managers = ["loggers", "sql_migrations"]
@@ -56,6 +57,11 @@ flask-socketio = ">=5.3.6"
 
 [tool.poetry.group.flask_middleware.dependencies]
 rfc3339 = ">=6.2"
+
+[tool.poetry.group.release_notes.dependencies]
+flask = ">=2.3.3"
+flask-login = ">=0.6.3"
+markdown-it-py = ">=4.0,<5"
 
 [tool.poetry.group.flask_plugins.dependencies]
 eswrap = ">=0.5.3"

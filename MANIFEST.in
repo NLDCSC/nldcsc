@@ -8,3 +8,4 @@ recursive-include nldcsc *.md
 recursive-include requirements *.txt
 recursive-include nldcsc *.mako
 recursive-include nldcsc README
+recursive-include nldcsc/flask_plugins/release_notes *.html *.css *.js

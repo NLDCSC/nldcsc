@@ -48,6 +48,7 @@ The test modules are organized by area:
 
 | Test modules | Coverage area |
 |---|---|
+| `test_release_notes.py` | Markdown rendering, modal assets and read status |
 | `test_cache_backends.py`, `test_fastapi_cache.py`, `test_redis_cache.py`, `test_cached_api.py` | Cache backends, decorators, and cached API sessions |
 | `test_custom_types_and_middleware.py`, `test_datatables.py`, `test_flask_app_manager.py`, `test_flask_components.py`, `test_sso.py` | Flask integrations, middleware, server-side tables, and SSO |
 | `test_data_models.py`, `test_doh_geoip.py`, `test_plugins.py`, `test_viper_and_nexpose.py` | Models and service/plugin integrations |

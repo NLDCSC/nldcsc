@@ -50,6 +50,7 @@ extra; the aliases in `[tool.nldcsc.group.dependencies]` combine groups.
 | `plugin_viper` | Viper API client and collections |
 | `plugin_whoisxml` | WhoisXML API and models |
 | `plugins` | Umbrella extra for the plugins listed in `pyproject.toml` |
+| `release_notes` | [Release notes modal](../usage/release_notes.md) for Flask with Flask-Login and Markdown |
 | `redis_cache` | Redis-backed function cache |
 | `sql_migrations` | Flask-SQLAlchemy migration helper |
 | `sso` | Flask SSO integration |

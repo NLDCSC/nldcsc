@@ -33,6 +33,8 @@ for the complete package map.
 
 ## Installation and usage
 
+For the [Flask release notes modal](docs/source/usage/release_notes.md), install `nldcsc[release_notes]`.
+
 Install the base package and the extras required by your application:
 
 ```sh
