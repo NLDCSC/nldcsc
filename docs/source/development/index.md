@@ -8,6 +8,7 @@ workflow, and its test and documentation checks.
 - [Repository and contribution workflow](#repository-and-contribution-workflow)
 - [Local setup](#local-setup)
 - [Testing and quality checks](testing.md)
+- [Releases](#releases)
 
 ## Repository and contribution workflow
 
@@ -51,6 +52,21 @@ poetry install --all-extras --with tests,dev,docs
 
 Run commands from the repository root. See [Testing](testing.md) for focused
 test commands, coverage reporting, formatting, and Sphinx builds.
+
+## Releases
+
+Merging to `master` releases a new version to PyPI. The commit messages decide
+the version:
+
+| Commit | New version |
+|---|---|
+| `fix:`, `refactor:`, `perf:` | 1.2.0 → 1.2.1 |
+| `feat:` | 1.2.0 → 1.3.0 |
+| `feat!:` or `BREAKING CHANGE:` | 1.2.0 → 2.0.0 |
+| Other types, such as `chore:` | No release |
+
+Do not change the version or create tags by hand. If the build or upload fails,
+choose **Re-run failed jobs** in GitHub Actions.
 
 ```{toctree}
 :hidden:

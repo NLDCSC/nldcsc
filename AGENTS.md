@@ -35,7 +35,7 @@ poetry run pre-commit install --hook-type pre-commit --hook-type commit-msg
 ## Runtime Conventions
 - This package has no single entry point; each module under `nldcsc/` is meant to be imported independently by consuming applications. Avoid adding cross-module imports that would force an unrelated extra to be installed.
 - Optional dependencies are grouped by Poetry dependency groups and mirrored in `[tool.nldcsc.group.dependencies]` in `pyproject.toml`. When adding a dependency to a module, update both the Poetry group and, if it's a new module, the extras list in `README.md`.
-- Version is managed by Poetry (`pyproject.toml` `[tool.poetry].version`); this repo does not auto-derive it from git.
+- Releases are automatic, see `docs/source/development/index.md`. Do not change the version, tags or `CHANGELOG.md` by hand, and do not rename `package_to_pypi.yaml`: PyPI only accepts uploads from that file.
 
 ## Module Testing Notes
 - `tox.ini` defines per-module test environments (e.g. `-loggers`, `-flask_app`, `-sql_migrate`, `-http_apis`, `-plugins`, `-flask_plugins`, `-auth`) that install only that module's extras before running its test file — prefer the matching tox env when testing a single module in isolation.
