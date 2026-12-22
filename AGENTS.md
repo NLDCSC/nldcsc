@@ -7,8 +7,9 @@ then regenerate with: .agent-standards/build.sh AGENTS.local.md AGENTS.md
 # Repository Guide
 
 ## Stack And Layout
-- Python 3.10/3.11 package managed with Poetry. `setup.py` derives install extras from the `[tool.nldcsc.group.dependencies]` and `[tool.poetry.group.*]` tables in `pyproject.toml` — a new optional module needs both an entry there and a matching Poetry dependency group.
+- Python 3.14 package managed with Poetry. `setup.py` derives install extras from the `[tool.nldcsc.group.dependencies]` and `[tool.poetry.group.*]` tables in `pyproject.toml` — a new optional module needs both an entry there and a matching Poetry dependency group.
 - `nldcsc/` contains the installable modules (e.g. `auth`, `loggers`, `flask_managers`, `flask_plugins`, `http_apis`, `httpx_apis`, `plugins`, `sso`, `sql_migrations`, `redis_cache`, `fastapi_cache`, `custom_types`, `datatables`). Each is installed independently via `pip install nldcsc[<module>]`.
+- The standalone `release_notes` extra ships the Flask modal under `nldcsc/flask_plugins/release_notes/`. Keep its templates and static files in the distribution. See `docs/source/usage/release_notes.md`.
 - `tests/` holds one test file per module area (e.g. `test_logger.py`, `test_http_apis.py`, `test_flask_app_manager.py`); there is no `nldcsc/<module>` ↔ `tests/test_<module>.py` naming guarantee, check `tox.ini` for the actual mapping.
 - `requirements/default.txt` and `requirements/test.txt` list runtime/test pins used outside Poetry (e.g. by tox); `dev_requirements.txt` is for local dev tooling (currently just `tox`).
 

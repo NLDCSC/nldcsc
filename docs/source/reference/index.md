@@ -34,6 +34,7 @@ package's section. The middleware source directory is spelled
 | `nldcsc/flask_midddleware/base.py` | Middleware base |
 | `nldcsc/flask_midddleware/debug_logging.py` | Request/debug logging middleware |
 | `nldcsc/flask_midddleware/middleware_manager.py` | Middleware registration |
+| `nldcsc/flask_plugins/release_notes/` | [Release notes modal](../usage/release_notes.md) |
 | `nldcsc/flask_plugins/flask_eswrap.py` | Flask Elasticsearch/EsWrap integration |
 | `nldcsc/flask_plugins/flask_kafka.py` | Flask Kafka producer/consumer integration |
 | `nldcsc/flask_plugins/flask_redis.py` | Flask Redis integration |

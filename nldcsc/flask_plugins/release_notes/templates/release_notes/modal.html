@@ -1,0 +1,50 @@
+{% set release_notes = release_notes_modal() %}
+{% if release_notes %}
+    {% set rn_suffix = "" if config.DEBUG else ".min" %}
+    <link href="{{ url_for('release_notes.static', filename='release_notes' ~ rn_suffix ~ '.css') }}" rel="stylesheet" />
+
+    <div class="modal fade release-notes-modal" id="release_notes_modal" tabindex="-1" role="dialog"
+         aria-labelledby="release_notes_title" aria-hidden="true"
+         data-seen-url="{{ url_for('release_notes.mark_seen') }}" data-digest="{{ release_notes.note.digest }}">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header release-notes-header">
+                    <div class="release-notes-heading">
+                        <span class="release-notes-icon" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M3 9h6l10-4v14l-10-4H3zM9 9v6m-4 0 2 6h3l-2-6m14-5v4"/>
+                            </svg>
+                        </span>
+                        <div>
+                            <h5 class="modal-title release-notes-title" id="release_notes_title">Release notes</h5>
+                            <div class="release-notes-date">
+                                Released on {{ release_notes.note.released.day }} {{ release_notes.note.released.strftime("%B %Y") }}
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="release-notes-close" data-dismiss="modal" data-bs-dismiss="modal" aria-label="Close" title="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body release-notes-body">
+                    {{ release_notes.html | safe }}
+                </div>
+                <div class="modal-footer release-notes-footer">
+                    {% if release_notes.index_url %}
+                        <a class="release-notes-all" href="{{ release_notes.index_url }}" target="_blank" rel="noopener noreferrer">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>
+                            </svg>
+                            All release notes
+                        </a>
+                    {% endif %}
+                    <button type="button" class="btn btn-primary release-notes-dismiss" data-dismiss="modal" data-bs-dismiss="modal">
+                        Got it
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="text/javascript" src="{{ url_for('release_notes.static', filename='release_notes' ~ rn_suffix ~ '.js') }}"></script>
+{% endif %}

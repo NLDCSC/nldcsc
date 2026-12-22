@@ -7,6 +7,7 @@ install the extras needed by an application and import the modules directly.
 ## Contents
 
 - [Usage](usage/index.md) — installation, optional extras, and common integration patterns.
+- [Release notes modal](usage/release_notes.md) for Flask applications.
 - [Configuration](configuration/index.md) — package extras and supported runtime settings.
 - [Development](development/index.md) — repository layout, contribution workflow, and local setup.
 - [Testing](development/testing.md) — unit tests, coverage, formatting, and documentation checks.
@@ -18,6 +19,7 @@ install the extras needed by an application and import the modules directly.
 :hidden:
 
 usage/index
+usage/release_notes
 configuration/index
 development/index
 reference/index
