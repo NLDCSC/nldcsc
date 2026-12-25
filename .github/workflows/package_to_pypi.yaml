@@ -57,7 +57,7 @@ jobs:
       - name: Create GitHub release
         if: steps.cz.outputs.version != steps.cz.outputs.previous_version
         continue-on-error: true # must not block the PyPI upload
-        uses: softprops/action-gh-release@v3.1.0
+        uses: softprops/action-gh-release@v3.1.1
         with:
           tag_name: v${{ steps.cz.outputs.version }}
           body_path: body.md
